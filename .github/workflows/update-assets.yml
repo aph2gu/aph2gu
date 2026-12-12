@@ -1,0 +1,54 @@
+name: Update Profile Assets
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"   # 每周一 03:00 UTC 自动刷新一次
+  workflow_dispatch:        # 也可以在 Actions 页面手动点运行
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    env:
+      COLOR: "1F6FEB"                        # 纯色蓝，改这里换配色（用十六进制、不带 #）
+      HEADER_TEXT: "Keep Curious and Building"
+      DESC: "CS Student"
+      FONT_SIZE: "64"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download assets
+        run: |
+          set -e
+          mkdir -p assets
+          enc() { python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$1"; }
+          T="$(enc "$HEADER_TEXT")"
+          D="$(enc "$DESC")"
+
+          # 顶部 / 底部波浪横幅（capsule-render）
+          curl -fsSL "https://capsule-render.vercel.app/api?type=waving&color=${COLOR}&height=200&section=header&text=${T}&fontSize=${FONT_SIZE}&fontColor=ffffff&desc=${D}&descAlignY=62&descSize=22" -o assets/header.svg
+          curl -fsSL "https://capsule-render.vercel.app/api?type=waving&color=${COLOR}&height=120&section=footer" -o assets/footer.svg
+
+          # 技术栈图标（vectorlogo.zone）
+          curl -fsSL "https://www.vectorlogo.zone/logos/python/python-icon.svg"                             -o assets/python.svg
+          curl -fsSL "https://www.vectorlogo.zone/logos/pytorch/pytorch-icon.svg"                           -o assets/pytorch.svg
+          curl -fsSL "https://www.vectorlogo.zone/logos/opencv/opencv-icon.svg"                             -o assets/opencv.svg
+          curl -fsSL "https://www.vectorlogo.zone/logos/numpy/numpy-icon.svg"                               -o assets/numpy.svg
+          curl -fsSL "https://www.vectorlogo.zone/logos/git-scm/git-scm-icon.svg"                           -o assets/git.svg
+          curl -fsSL "https://www.vectorlogo.zone/logos/linux/linux-icon.svg"                               -o assets/linux.svg
+          curl -fsSL "https://www.vectorlogo.zone/logos/visualstudio_code/visualstudio_code-icon.svg"       -o assets/vscode.svg
+          curl -fsSL "https://www.vectorlogo.zone/logos/isocpp/isocpp-icon.svg"                             -o assets/cpp.svg
+
+      - name: Commit if changed
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add assets
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "chore: refresh profile assets"
+            git push
+          fi
